@@ -7,9 +7,16 @@
 assert_taxa_coverage(
   taxa_list,
   lw,
-  exempt = c("MZZ", "CRA", "CUX", "AND", "NAI", "ADT", "CJV", "CWC", "ECG", "EFZ", "EJX",
-    "GQT", "GQV", "ICZ", "NUH", "OCN", "OIC", "PEJ", "PKF", "RDR", "SRQ", "TCI", "UVG",
-    "YFK", "LHV", "TEC", "EFB", "EFN", "HMP", "KAK", "PKV", "QCY", "RMB")
+  exempt = c("MZZ", "SWX", "TZH", "CTL", "SQU", "CCW", "JCV", "JDT", "PIA", "CRA", "CUX",
+    "AND", "NAI", "ILM", "KBB", "MAE", "OLK", "RII", "RRH", "SBZ", "BJM", "RFB", "ADT",
+    "BJE", "CFZ", "CJV", "CPL", "CWC", "DMC", "DXG", "ECG", "EFZ", "EJX", "EME", "FSR",
+    "GCA", "GQT", "GQV", "GQW", "HQL", "HQU", "ICZ", "JBO", "KHN", "LOM", "MAJ", "NGD",
+    "NGO", "NMV", "NSG", "NUH", "OCN", "OFD", "OIC", "OPL", "PEJ", "PKF", "QIT", "RDR",
+    "RGH", "RPD", "RUA", "SRQ", "TBA", "TCI", "TME", "TUD", "UUG", "UVG", "YFK", "YOZ",
+    "YUR", 
+     "ZML", "HFC", "JCC", "LHV", "TEC", "CPP", "EFB", "EFN", "ENL", "EYB",
+    "HMP", "KAK", "MTZ", "PKV", "QCY", "RER", "RMB", "RSN", "RTY", "SLF", "SLL", "SLT",
+    "SNW", "SSP", "TCO", "WTM")
 )
 }
 \arguments{
@@ -19,20 +26,22 @@ assert_taxa_coverage(
 coefficients have been bound on.}
 
 \item{exempt}{Codes that carry no coefficients today. This is a \strong{baseline,
-not a whitelist}: it records the taxa that were already uncovered when the
-check was introduced (measured 2026-09-06 against FishBase 25.04 /
-SeaLifeBase 24.07 over the \strong{production} KoBo data for both forms, 263 of
-295 codes resolving — ADNAP 230/260, Lurio 52/55), so that any \emph{new} loss
-fails the run. Measure against production, not dev: the dev bucket lagged
-by three weeks and 8 ADNAP codes, one of which (\code{LHV}) was uncovered and
-failed the first CI run. \code{CJX} (\emph{Caesionidae}) and
-\code{PWT} (\emph{Scaridae}) are deliberately absent — they resolve at 25.04 and are
-the two codes that break at 26.06, so a release move fails here.
-Shrinking this list is follow-up work; each group below is a separate fix.
+not a whitelist}: it lists every code on either form's Airtable species
+list that cannot be weighed (measured 2026-11-29 against FishBase 25.04 /
+SeaLifeBase 24.07 on production: 463 of 561 codes resolve), so that any
+\emph{new} loss fails the run. The run checks only the species in the data, so
+a code added to a form is first checked the day someone records it. \code{CJX}
+(\emph{Caesionidae}) and \code{PWT} (\emph{Scaridae}) are deliberately absent — they
+resolve at 25.04 and are the two codes that break at 26.06, so a release
+move fails here. A catch recorded by counting and measuring fish of an
+exempt code gets no weight; bucket and weighed catches keep theirs.
 
 \describe{
-\item{Not a taxon}{\code{MZZ} (\emph{Actinopterygii}, "marine fishes nei") is
-dropped by \code{\link[=get_fao_groups]{get_fao_groups()}} before the search runs.}
+\item{Not one species}{\code{MZZ} (\emph{Actinopterygii}, "marine fishes nei") is
+dropped by \code{\link[=get_fao_groups]{get_fao_groups()}} before the search runs. \code{SWX} is algae,
+\code{TZH} ducks, and \code{CTL} and \code{SQU} each name two families.}
+\item{Not an FAO code}{\code{CCW}, \code{JCV}, \code{JDT} and \code{PIA} are on the DINAPA
+form but absent from the ASFIS list, with no name in Airtable.}
 \item{A rank the matcher cannot search}{\code{\link[=match_species_from_taxa]{match_species_from_taxa()}}
 handles species, genus, family and order. \code{CRA} ("marine crabs nei")
 is the infraorder \emph{Brachyura}, and SeaLifeBase carries no rank between
@@ -40,36 +49,39 @@ order \emph{Decapoda} and family; \code{CUX} ("sea cucumbers nei") is the class
 \emph{Holothuroidea}, whose 1,133 species span 8 orders and 24 families.
 Aliasing either means deciding which families Mozambique lands, so
 both are left here rather than guessed at in
-\code{\link[=taxa_search_aliases]{taxa_search_aliases()}}. \code{CUX} is the largest single loss in the list,
-at 972 Lurio rows.}
-\item{Wrong reference name}{The ASFIS name does not describe the animal
-landed in Mozambique, so the area 51 filter correctly removes it.
-\code{AND} (\emph{Tylosurus acus}) and \code{NAI} (\emph{Naso lituratus}) both name
-species absent from FAO 51.}
-\item{No published coefficients}{The species resolves and does occur in
-FAO 51, but FishBase or SeaLifeBase carries no length-weight pair for
-it in any length type. There is nothing to convert and nothing to
-alias; the measurement does not exist. \code{ADT}, \code{CJV}, \code{CWC}, \code{ECG},
-\code{EFZ}, \code{EJX}, \code{GQT}, \code{GQV}, \code{ICZ}, \code{NUH}, \code{OCN}, \code{OIC}, \code{PEJ}, \code{PKF},
-\code{RDR}, \code{SRQ}, \code{TCI}, \code{UVG} and \code{YFK} — 19 codes, and the bulk of
-this baseline. All but \code{EJX} and \code{OCN} are FishBase. \code{SRQ}
-(\emph{Sorsogona prionota}, now \emph{Ratabulus prionotus}) first appeared in
-production after the baseline was measured.}
-\item{Only a doubtful pair}{\code{LHV} (\emph{Lethrinus variegatus}) and \code{TEC}
-(\emph{Pterocaesio chrysozona}) each have exactly one published pair, and
-FishBase flags it \code{EsQ = "Yes"} — its own marker for a doubtful
-estimate. \code{\link[=get_length_weight_batch]{get_length_weight_batch()}} drops those deliberately, so
-nothing is left. Recovering either means overriding FishBase's own
-quality flag, which is a judgement call, not a lookup.}
+\code{\link[coasts:taxa_search_aliases]{coasts::taxa_search_aliases()}}. \code{CUX} is the largest single loss in
+the list, at 972 Lurio rows.}
+\item{Wrong reference name}{The ASFIS name, or the FishBase name it now
+points to, is a species not recorded in FAO 51, and FishBase links it
+to no local one, so the area 51 filter correctly removes it. \code{AND}
+(\emph{Tylosurus acus}), \code{NAI} (\emph{Naso lituratus}), \code{ILM}, \code{KBB}, \code{MAE}
+(the Atlantic eagle ray), \code{RII}, \code{SBZ}, and \code{OLK} and \code{RRH}, whose
+FishBase synonyms are \emph{Pegusa nasuta} and \emph{Etrumeus sadina}.}
+\item{Freshwater, unresolved}{\code{BJM} (a river prawn) has no FAO area in
+SeaLifeBase. \code{RFB} (\emph{Rhamphochromis brevis}) is a FishBase synonym of
+\emph{R. woodi}, but with no common name and a different author it cannot
+be confirmed as the same fish.}
+\item{No published coefficients}{The species resolves and occurs in the
+areas searched, but FishBase or SeaLifeBase carries no length-weight
+pair for it in any length type. There is nothing to convert and
+nothing to alias; the measurement does not exist. 51 codes, including
+\code{HQL}, \code{NGD} and \code{NGO}, which have none under their FishBase synonym
+either, and seven Lake Malawi fish. \code{SRQ} (\emph{Sorsogona prionota}, now
+\emph{Ratabulus prionotus}) has an alias but still no pair.}
+\item{Only a doubtful pair}{\code{LHV} (\emph{Lethrinus variegatus}), \code{TEC}
+(\emph{Pterocaesio chrysozona}), and the sea cucumbers \code{HFC} and \code{JCC} have
+only pairs FishBase flags \code{EsQ = "Yes"} — its own marker for a
+doubtful estimate. \code{\link[=get_length_weight_batch]{get_length_weight_batch()}} drops those
+deliberately, so nothing is left. Recovering any means overriding
+FishBase's own quality flag, which is a judgement call, not a lookup.}
 \item{No usable length type}{Published (a, b) pairs exist, but in a
 length type \code{\link[coasts:convert_lw_to_tl]{coasts::convert_lw_to_tl()}} cannot restate on a
 total-length basis, because FishBase's POPLL table carries no
 proportional length-length fit for that species. \code{HMP} is standard
-length, \code{PKV} and \code{QCY} fork length, \code{RMB} disc width (a manta, which
-POPLL does not relate to TL at all), and \code{EFB}, \code{EFN} and \code{KAK} carry
-a pair with \strong{no length type recorded}, which cannot be converted
-from. The conversion did recover 18 other codes here, so this group is
-what is left after it.}
+length, \code{PKV}, \code{QCY} and \code{SLT} fork length, \code{RMB} and \code{RTY} disc width,
+and most of the rest carry a pair with \strong{no length type recorded},
+which cannot be converted from. \code{EYB} has only such a pair under its
+FishBase synonym \emph{Thrissina baelama}.}
 }}
 }
 \value{

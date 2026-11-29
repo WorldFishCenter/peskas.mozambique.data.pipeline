@@ -134,6 +134,10 @@ calculate_catch_adnap <- function(catch_data = NULL, lwcoeffs = NULL) {
 #' @param fao_areas FAO major fishing areas to keep species from. Zanzibar,
 #'   Kenya and Mozambique are all area 51 (Western Indian Ocean); set it from
 #'   `metadata:fishbase:fao_areas` in config when porting to another country.
+#' @param inland_fao_areas FAO inland areas to keep freshwater fish (ISSCAAP
+#'   groups 11-13) from as well, since FishBase records them there rather than
+#'   in a marine area. From `metadata:fishbase:inland_fao_areas`; `NULL` keeps
+#'   marine areas only.
 #' @param taxa_lengths The hub table of species lengths written by
 #'   [coasts::enrich_taxa()].
 #' @return A list with two elements:
@@ -169,6 +173,7 @@ getLWCoeffs <- function(
   fb_version = "latest",
   slb_version = "latest",
   fao_areas = 51,
+  inland_fao_areas = NULL,
   taxa_lengths = NULL
 ) {
   logger::log_info(
@@ -201,8 +206,15 @@ getLWCoeffs <- function(
     fb_version = fb_version,
     slb_version = slb_version
   )
+  freshwater <- species_list$a3_code[
+    which(as.integer(species_list$taxon_group) %in% 11:13)
+  ]
   species_areas_filtered <- species_areas %>%
-    dplyr::filter(.data$area_code %in% fao_areas)
+    dplyr::filter(
+      .data$area_code %in% fao_areas |
+        (.data$a3_code %in% freshwater &
+          .data$area_code %in% inland_fao_areas)
+    )
 
   # 5. Get length-weight parameters
   lw_data <- get_length_weight_batch(
@@ -274,20 +286,22 @@ getLWCoeffs <- function(
 #' @param lw The `lw` table from [getLWCoeffs()], after any manually curated
 #'   coefficients have been bound on.
 #' @param exempt Codes that carry no coefficients today. This is a **baseline,
-#'   not a whitelist**: it records the taxa that were already uncovered when the
-#'   check was introduced (measured 2026-09-06 against FishBase 25.04 /
-#'   SeaLifeBase 24.07 over the **production** KoBo data for both forms, 263 of
-#'   295 codes resolving — ADNAP 230/260, Lurio 52/55), so that any *new* loss
-#'   fails the run. Measure against production, not dev: the dev bucket lagged
-#'   by three weeks and 8 ADNAP codes, one of which (`LHV`) was uncovered and
-#'   failed the first CI run. `CJX` (*Caesionidae*) and
-#'   `PWT` (*Scaridae*) are deliberately absent — they resolve at 25.04 and are
-#'   the two codes that break at 26.06, so a release move fails here.
-#'   Shrinking this list is follow-up work; each group below is a separate fix.
+#'   not a whitelist**: it lists every code on either form's Airtable species
+#'   list that cannot be weighed (measured 2026-11-29 against FishBase 25.04 /
+#'   SeaLifeBase 24.07 on production: 463 of 561 codes resolve), so that any
+#'   *new* loss fails the run. The run checks only the species in the data, so
+#'   a code added to a form is first checked the day someone records it. `CJX`
+#'   (*Caesionidae*) and `PWT` (*Scaridae*) are deliberately absent — they
+#'   resolve at 25.04 and are the two codes that break at 26.06, so a release
+#'   move fails here. A catch recorded by counting and measuring fish of an
+#'   exempt code gets no weight; bucket and weighed catches keep theirs.
 #'
 #'   \describe{
-#'     \item{Not a taxon}{`MZZ` (*Actinopterygii*, "marine fishes nei") is
-#'       dropped by [get_fao_groups()] before the search runs.}
+#'     \item{Not one species}{`MZZ` (*Actinopterygii*, "marine fishes nei") is
+#'       dropped by [get_fao_groups()] before the search runs. `SWX` is algae,
+#'       `TZH` ducks, and `CTL` and `SQU` each name two families.}
+#'     \item{Not an FAO code}{`CCW`, `JCV`, `JDT` and `PIA` are on the DINAPA
+#'       form but absent from the ASFIS list, with no name in Airtable.}
 #'     \item{A rank the matcher cannot search}{[match_species_from_taxa()]
 #'       handles species, genus, family and order. `CRA` ("marine crabs nei")
 #'       is the infraorder *Brachyura*, and SeaLifeBase carries no rank between
@@ -295,36 +309,39 @@ getLWCoeffs <- function(
 #'       *Holothuroidea*, whose 1,133 species span 8 orders and 24 families.
 #'       Aliasing either means deciding which families Mozambique lands, so
 #'       both are left here rather than guessed at in
-#'       [taxa_search_aliases()]. `CUX` is the largest single loss in the list,
-#'       at 972 Lurio rows.}
-#'     \item{Wrong reference name}{The ASFIS name does not describe the animal
-#'       landed in Mozambique, so the area 51 filter correctly removes it.
-#'       `AND` (*Tylosurus acus*) and `NAI` (*Naso lituratus*) both name
-#'       species absent from FAO 51.}
-#'     \item{No published coefficients}{The species resolves and does occur in
-#'       FAO 51, but FishBase or SeaLifeBase carries no length-weight pair for
-#'       it in any length type. There is nothing to convert and nothing to
-#'       alias; the measurement does not exist. `ADT`, `CJV`, `CWC`, `ECG`,
-#'       `EFZ`, `EJX`, `GQT`, `GQV`, `ICZ`, `NUH`, `OCN`, `OIC`, `PEJ`, `PKF`,
-#'       `RDR`, `SRQ`, `TCI`, `UVG` and `YFK` — 19 codes, and the bulk of
-#'       this baseline. All but `EJX` and `OCN` are FishBase. `SRQ`
-#'       (*Sorsogona prionota*, now *Ratabulus prionotus*) first appeared in
-#'       production after the baseline was measured.}
-#'     \item{Only a doubtful pair}{`LHV` (*Lethrinus variegatus*) and `TEC`
-#'       (*Pterocaesio chrysozona*) each have exactly one published pair, and
-#'       FishBase flags it `EsQ = "Yes"` — its own marker for a doubtful
-#'       estimate. [get_length_weight_batch()] drops those deliberately, so
-#'       nothing is left. Recovering either means overriding FishBase's own
-#'       quality flag, which is a judgement call, not a lookup.}
+#'       [coasts::taxa_search_aliases()]. `CUX` is the largest single loss in
+#'       the list, at 972 Lurio rows.}
+#'     \item{Wrong reference name}{The ASFIS name, or the FishBase name it now
+#'       points to, is a species not recorded in FAO 51, and FishBase links it
+#'       to no local one, so the area 51 filter correctly removes it. `AND`
+#'       (*Tylosurus acus*), `NAI` (*Naso lituratus*), `ILM`, `KBB`, `MAE`
+#'       (the Atlantic eagle ray), `RII`, `SBZ`, and `OLK` and `RRH`, whose
+#'       FishBase synonyms are *Pegusa nasuta* and *Etrumeus sadina*.}
+#'     \item{Freshwater, unresolved}{`BJM` (a river prawn) has no FAO area in
+#'       SeaLifeBase. `RFB` (*Rhamphochromis brevis*) is a FishBase synonym of
+#'       *R. woodi*, but with no common name and a different author it cannot
+#'       be confirmed as the same fish.}
+#'     \item{No published coefficients}{The species resolves and occurs in the
+#'       areas searched, but FishBase or SeaLifeBase carries no length-weight
+#'       pair for it in any length type. There is nothing to convert and
+#'       nothing to alias; the measurement does not exist. 51 codes, including
+#'       `HQL`, `NGD` and `NGO`, which have none under their FishBase synonym
+#'       either, and seven Lake Malawi fish. `SRQ` (*Sorsogona prionota*, now
+#'       *Ratabulus prionotus*) has an alias but still no pair.}
+#'     \item{Only a doubtful pair}{`LHV` (*Lethrinus variegatus*), `TEC`
+#'       (*Pterocaesio chrysozona*), and the sea cucumbers `HFC` and `JCC` have
+#'       only pairs FishBase flags `EsQ = "Yes"` — its own marker for a
+#'       doubtful estimate. [get_length_weight_batch()] drops those
+#'       deliberately, so nothing is left. Recovering any means overriding
+#'       FishBase's own quality flag, which is a judgement call, not a lookup.}
 #'     \item{No usable length type}{Published (a, b) pairs exist, but in a
 #'       length type [coasts::convert_lw_to_tl()] cannot restate on a
 #'       total-length basis, because FishBase's POPLL table carries no
 #'       proportional length-length fit for that species. `HMP` is standard
-#'       length, `PKV` and `QCY` fork length, `RMB` disc width (a manta, which
-#'       POPLL does not relate to TL at all), and `EFB`, `EFN` and `KAK` carry
-#'       a pair with **no length type recorded**, which cannot be converted
-#'       from. The conversion did recover 18 other codes here, so this group is
-#'       what is left after it.}
+#'       length, `PKV`, `QCY` and `SLT` fork length, `RMB` and `RTY` disc width,
+#'       and most of the rest carry a pair with **no length type recorded**,
+#'       which cannot be converted from. `EYB` has only such a pair under its
+#'       FishBase synonym *Thrissina baelama*.}
 #'   }
 #'
 #' @section Porting: The check transfers unchanged, but `exempt` is
@@ -338,8 +355,17 @@ assert_taxa_coverage <- function(
   taxa_list,
   lw,
   exempt = c(
-    # not a taxon
+    # not one species
     "MZZ",
+    "SWX",
+    "TZH",
+    "CTL",
+    "SQU",
+    # not an FAO code, and no name in Airtable
+    "CCW",
+    "JCV",
+    "JDT",
+    "PIA",
     # a rank match_species_from_taxa() cannot search: infraorder Brachyura,
     # class Holothuroidea
     "CRA",
@@ -347,38 +373,96 @@ assert_taxa_coverage <- function(
     # wrong reference name for the animal landed here (absent from FAO 51)
     "AND",
     "NAI",
-    # in FAO 51, but no published length-weight pair at all
+    "ILM",
+    "KBB",
+    "MAE",
+    "OLK",
+    "RII",
+    "RRH",
+    "SBZ",
+    # freshwater: no FAO area recorded (BJM), unconfirmed synonym (RFB)
+    "BJM",
+    "RFB",
+    # in the areas searched, but no published length-weight pair at all
     "ADT",
+    "BJE",
+    "CFZ",
     "CJV",
+    "CPL",
     "CWC",
+    "DMC",
+    "DXG",
     "ECG",
     "EFZ",
     "EJX",
+    "EME",
+    "FSR",
+    "GCA",
     "GQT",
     "GQV",
+    "GQW",
+    "HQL",
+    "HQU",
     "ICZ",
+    "JBO",
+    "KHN",
+    "LOM",
+    "MAJ",
+    "NGD",
+    "NGO",
+    "NMV",
+    "NSG",
     "NUH",
     "OCN",
+    "OFD",
     "OIC",
+    "OPL",
     "PEJ",
     "PKF",
+    "QIT",
     "RDR",
+    "RGH",
+    "RPD",
+    "RUA",
     "SRQ",
+    "TBA",
     "TCI",
+    "TME",
+    "TUD",
+    "UUG",
     "UVG",
     "YFK",
-    # the only published pair is flagged EsQ = "Yes" (doubtful) and excluded
+    "YOZ",
+    "YUR",
+    "ZML",
+    # the only published pairs are flagged EsQ = "Yes" (doubtful) and excluded
+    "HFC",
+    "JCC",
     "LHV",
     "TEC",
-    # pairs exist, but in a length type with no POPLL fit to convert through
-    # (EFB, EFN and KAK record no length type at all)
+    # pairs exist, but in a length type with no POPLL fit to convert through,
+    # most with no length type recorded at all
+    "CPP",
     "EFB",
     "EFN",
+    "ENL",
+    "EYB",
     "HMP",
     "KAK",
+    "MTZ",
     "PKV",
     "QCY",
-    "RMB"
+    "RER",
+    "RMB",
+    "RSN",
+    "RTY",
+    "SLF",
+    "SLL",
+    "SLT",
+    "SNW",
+    "SSP",
+    "TCO",
+    "WTM"
   )
 ) {
   requested <- setdiff(unique(stats::na.omit(taxa_list)), exempt)
@@ -565,167 +649,11 @@ process_species_list <- function(fao_codes, asfis_list) {
     apply_taxa_aliases()
 }
 
-#' Search names that override the ASFIS reference name
-#'
-#' @description
-#' A few ASFIS reference names match nothing in the taxonomic backbone, so the
-#' taxon is dropped, gets no coefficients, and every catch row of it weighs
-#' `NA` -- which sums to zero. This table substitutes a name that does match.
-#' Each entry is a correction to the *reference data*, not to FishBase.
-#'
-#' @details
-#' Every row was derived by looking the ASFIS name up in the FishBase or
-#' SeaLifeBase synonym table for the pinned release and taking the accepted
-#' name it points to. Three groups:
-#'
-#' \describe{
-#'   \item{Synonyms}{Names valid when ASFIS was written and since moved to
-#'     another genus. The carangids account for most of them -- *Carangoides*
-#'     was split across *Ferdauia*, *Platycaranx*, *Atropus* and *Turrum* --
-#'     and the cuttlefish for the rest, *Sepia* having been split across
-#'     *Rhombosepion*, *Ascarosepion* and *Acanthosepion*. `VMX` is
-#'     *Valamugil*, a genus the backbone no longer carries at all; its species
-#'     were split across *Osteomugil* and *Moolgarda* (6 species each at
-#'     release 25.04), so both are searched. *Crenimugil* also absorbed some
-#'     but carries 0 species in the backbone, so listing it would only produce
-#'     a standing unmatched-name warning.}
-#'   \item{Spellings}{`ESR`, `PKT`, `RPO`, `RQF`, `SYQ`, `ZEV` and `LGE` differ
-#'     from the accepted name by an epithet ending or a doubled consonant.}
-#'   \item{Broken ASFIS strings}{`HES` is truncated in the reference table --
-#'     `Herklotsichthys quadrimaculat.` -- and `GRX` carries a parenthetical,
-#'     `Haemulidae (=Pomadasyidae)`, whose embedded space makes
-#'     [process_species_list()] read a family name as a species. Both are
-#'     substituted with the string the backbone actually holds; `Pomadasyidae`
-#'     carries 0 species against 138 for `Haemulidae`.}
-#' }
-#'
-#' `GQV` is *Plectorhinchus orientalis*, which the synonym table points at two
-#' species: it is a `synonym` of *P. vittatus* and a `misapplied name` for
-#' *P. picus*. Only the former is used.
-#'
-#' Two codes are deliberately absent, because choosing a target means deciding
-#' which families Mozambique lands rather than reading a synonym off a table.
-#' Both are a rank [match_species_from_taxa()] cannot search: `CRA` ("marine
-#' crabs nei") is the infraorder *Brachyura*, and SeaLifeBase carries no rank
-#' between order *Decapoda* and family; `CUX` ("sea cucumbers nei") is the
-#' class *Holothuroidea*, whose 1,133 species span 8 orders and 24 families.
-#' They stay in the [assert_taxa_coverage()] baseline instead.
-#'
-#' @section Porting: Country-specific. The mechanism transfers unchanged; the
-#'   rows do not. Rebuild the table for each country's own taxa list.
-#'
-#' @return A tibble of `a3_code`, `scientific_name` and `rank`. Several rows
-#'   may share an `a3_code`; all of them are searched.
-#' @keywords mining preprocessing
-#' @export
-taxa_search_aliases <- function() {
-  dplyr::tribble(
-    ~a3_code                          ,
-    ~scientific_name                  ,
-    ~rank                             ,
-    "CRF"                             ,
-    "Ferdauia ferdau"                 ,
-    "Species"                         ,
-    "EJH"                             ,
-    "Rhombosepion prashadi"           ,
-    "Species"                         ,
-    "EJX"                             ,
-    "Ascarosepion latimanus"          ,
-    "Species"                         ,
-    "ESR"                             ,
-    "Stolephorus commersonnii"        ,
-    "Species"                         ,
-    "EYV"                             ,
-    "Thrissina vitrirostris"          ,
-    "Species"                         ,
-    "GQV"                             ,
-    "Plectorhinchus vittatus"         ,
-    "Species"                         ,
-    "GRX"                             ,
-    "Haemulidae"                      ,
-    "Family"                          ,
-    "HES"                             ,
-    "Herklotsichthys quadrimaculatus" ,
-    "Species"                         ,
-    "IAH"                             ,
-    "Acanthosepion pharaonis"         ,
-    "Species"                         ,
-    "LGE"                             ,
-    "Leiognathus equula"              ,
-    "Species"                         ,
-    "LZD"                             ,
-    "Chelon dumerili"                 ,
-    "Species"                         ,
-    "LZM"                             ,
-    "Planiliza macrolepis"            ,
-    "Species"                         ,
-    "NAP"                             ,
-    "Mierspenaeopsis sculptilis"      ,
-    "Species"                         ,
-    "NGH"                             ,
-    "Platycaranx chrysophrys"         ,
-    "Species"                         ,
-    "NGR"                             ,
-    "Atropus armatus"                 ,
-    "Species"                         ,
-    "NGS"                             ,
-    "Platycaranx malabaricus"         ,
-    "Species"                         ,
-    "NGU"                             ,
-    "Turrum fulvoguttatum"            ,
-    "Species"                         ,
-    "OJD"                             ,
-    "Uroteuthis duvaucelii"           ,
-    "Species"                         ,
-    "OQC"                             ,
-    "Octopus cyanea"                  ,
-    "Species"                         ,
-    "PKT"                             ,
-    "Pomadasys multimaculatus"        ,
-    "Species"                         ,
-    "RPO"                             ,
-    "Parupeneus macronemus"           ,
-    "Species"                         ,
-    "RQF"                             ,
-    "Parupeneus heptacantha"          ,
-    "Species"                         ,
-    "SRQ"                             ,
-    "Ratabulus prionotus"             ,
-    "Species"                         ,
-    "SYQ"                             ,
-    "Strongylura leiurus"             ,
-    "Species"                         ,
-    "UPG"                             ,
-    "Upeneus taeniopterus"            ,
-    "Species"                         ,
-    "UTI"                             ,
-    "Deveximentum insidiator"         ,
-    "Species"                         ,
-    "VCC"                             ,
-    "Moolgarda crenilabis"            ,
-    "Species"                         ,
-    "VMC"                             ,
-    "Osteomugil cunnesius"            ,
-    "Species"                         ,
-    "VMH"                             ,
-    "Moolgarda seheli"                ,
-    "Species"                         ,
-    "VMX"                             ,
-    "Osteomugil"                      ,
-    "Genus"                           ,
-    "VMX"                             ,
-    "Moolgarda"                       ,
-    "Genus"                           ,
-    "ZEV"                             ,
-    "Zebrasoma velifer"               ,
-    "Species"
-  )
-}
-
 #' Apply the search-name aliases to a processed species list
 #'
 #' @description
-#' Replaces the ASFIS name and rank for any code in [taxa_search_aliases()],
+#' Replaces the ASFIS name and rank for any code in
+#' [coasts::taxa_search_aliases()], the list shared by every Peskas pipeline,
 #' leaving every other row untouched. A code with several aliases expands to
 #' one row per alias, so all of them are searched and their coefficients
 #' pooled.
@@ -735,14 +663,18 @@ taxa_search_aliases <- function() {
 #' *Osteomugil*, which has no space and no `-idae` or `-formes` ending.
 #'
 #' @param species_list Output of [process_species_list()] before aliasing.
-#' @param aliases Alias table, defaulting to [taxa_search_aliases()].
+#' @param aliases Alias table, defaulting to [coasts::taxa_search_aliases()].
 #' @return `species_list` with aliased rows substituted.
 #' @keywords mining preprocessing
 #' @export
-apply_taxa_aliases <- function(species_list, aliases = taxa_search_aliases()) {
+apply_taxa_aliases <- function(
+  species_list,
+  aliases = coasts::taxa_search_aliases()
+) {
   if (is.null(aliases) || nrow(aliases) == 0) {
     return(species_list)
   }
+  aliases <- dplyr::rename(aliases, a3_code = "alpha3_code")
 
   hit <- intersect(species_list$a3_code, aliases$a3_code)
   if (length(hit) == 0) {

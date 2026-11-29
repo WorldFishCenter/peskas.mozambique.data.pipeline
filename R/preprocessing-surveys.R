@@ -262,6 +262,7 @@ preprocess_landings_lurio <- function(log_threshold = logger::DEBUG) {
     fb_version = conf$metadata$fishbase$fishbase_version %||% "latest",
     slb_version = conf$metadata$fishbase$sealifebase_version %||% "latest",
     fao_areas = conf$metadata$fishbase$fao_areas %||% 51,
+    inland_fao_areas = conf$metadata$fishbase$inland_fao_areas,
     taxa_lengths = coasts::download_parquet_from_cloud(
       prefix = conf$metadata$fishbase$taxa_enriched$file_prefix,
       provider = conf$storage$google$key,
@@ -1344,6 +1345,7 @@ process_version_data <- function(
     fb_version = conf$metadata$fishbase$fishbase_version %||% "latest",
     slb_version = conf$metadata$fishbase$sealifebase_version %||% "latest",
     fao_areas = conf$metadata$fishbase$fao_areas %||% 51,
+    inland_fao_areas = conf$metadata$fishbase$inland_fao_areas,
     taxa_lengths = coasts::download_parquet_from_cloud(
       prefix = conf$metadata$fishbase$taxa_enriched$file_prefix,
       provider = conf$storage$google$key,

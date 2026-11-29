@@ -10,6 +10,7 @@ getLWCoeffs(
   fb_version = "latest",
   slb_version = "latest",
   fao_areas = 51,
+  inland_fao_areas = NULL,
   taxa_lengths = NULL
 )
 }
@@ -26,6 +27,11 @@ getLWCoeffs(
 \item{fao_areas}{FAO major fishing areas to keep species from. Zanzibar,
 Kenya and Mozambique are all area 51 (Western Indian Ocean); set it from
 \code{metadata:fishbase:fao_areas} in config when porting to another country.}
+
+\item{inland_fao_areas}{FAO inland areas to keep freshwater fish (ISSCAAP
+groups 11-13) from as well, since FishBase records them there rather than
+in a marine area. From \code{metadata:fishbase:inland_fao_areas}; \code{NULL} keeps
+marine areas only.}
 
 \item{taxa_lengths}{The hub table of species lengths written by
 \code{\link[coasts:enrich_taxa]{coasts::enrich_taxa()}}.}

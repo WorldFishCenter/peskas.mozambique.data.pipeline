@@ -1,3 +1,12 @@
+# peskas.mozambique.data.pipeline 2.16.3
+
+## Every species on the forms can be recorded without stopping the run
+
+* **FIXED** Thirteen more species whose names have moved in FishBase, among them trevallies, mullets, ponyfish, tunas and sardines, now get a weight when measured.
+* **NEW** Freshwater fish on the DINAPA form, such as tilapias and catfish, get a weight from FishBase's records for African inland waters.
+* **CHANGED** Species with no published length-weight numbers no longer stop the daily run when first recorded: their measured catches have no weight, while catches weighed directly or by bucket keep theirs.
+* **CHANGED** The names searched in FishBase come from one list shared by every Peskas country; no weight changes.
+
 # peskas.mozambique.data.pipeline 2.16.2
 
 ## Cinnabar goatfish and fringelip mullet are weighed again

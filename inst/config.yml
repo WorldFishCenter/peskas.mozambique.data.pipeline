@@ -162,6 +162,9 @@ default:
       # FAO major fishing area(s) to keep species from. 51 is the
       # Western Indian Ocean; Timor uses [57, 71].
       fao_areas: [51]
+      # Freshwater fish (ISSCAAP 11-13) are recorded in inland areas, not 51.
+      # 1 is Africa, inland waters; DINAPA surveys brackish landing sites.
+      inland_fao_areas: [1]
       fishbase_version: "25.04"
       # SeaLifeBase 25.04 changed the genera table schema and rfishbase 5.0.1
       # cannot read it (`Column GEN_NAME doesn't exist`), so the two servers
