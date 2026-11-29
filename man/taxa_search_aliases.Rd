@@ -32,8 +32,8 @@ were split across \emph{Osteomugil} and \emph{Moolgarda} (6 species each at
 release 25.04), so both are searched. \emph{Crenimugil} also absorbed some
 but carries 0 species in the backbone, so listing it would only produce
 a standing unmatched-name warning.}
-\item{Spellings}{\code{ESR}, \code{PKT}, \code{RPO}, \code{SYQ}, \code{ZEV} and \code{LGE} differ from
-the accepted name by an epithet ending or a doubled consonant.}
+\item{Spellings}{\code{ESR}, \code{PKT}, \code{RPO}, \code{RQF}, \code{SYQ}, \code{ZEV} and \code{LGE} differ
+from the accepted name by an epithet ending or a doubled consonant.}
 \item{Broken ASFIS strings}{\code{HES} is truncated in the reference table --
 \verb{Herklotsichthys quadrimaculat.} -- and \code{GRX} carries a parenthetical,
 \verb{Haemulidae (=Pomadasyidae)}, whose embedded space makes

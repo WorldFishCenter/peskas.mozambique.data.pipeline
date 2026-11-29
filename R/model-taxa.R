@@ -589,8 +589,8 @@ process_species_list <- function(fao_codes, asfis_list) {
 #'     release 25.04), so both are searched. *Crenimugil* also absorbed some
 #'     but carries 0 species in the backbone, so listing it would only produce
 #'     a standing unmatched-name warning.}
-#'   \item{Spellings}{`ESR`, `PKT`, `RPO`, `SYQ`, `ZEV` and `LGE` differ from
-#'     the accepted name by an epithet ending or a doubled consonant.}
+#'   \item{Spellings}{`ESR`, `PKT`, `RPO`, `RQF`, `SYQ`, `ZEV` and `LGE` differ
+#'     from the accepted name by an epithet ending or a doubled consonant.}
 #'   \item{Broken ASFIS strings}{`HES` is truncated in the reference table --
 #'     `Herklotsichthys quadrimaculat.` -- and `GRX` carries a parenthetical,
 #'     `Haemulidae (=Pomadasyidae)`, whose embedded space makes
@@ -686,6 +686,9 @@ taxa_search_aliases <- function() {
     "RPO"                             ,
     "Parupeneus macronemus"           ,
     "Species"                         ,
+    "RQF"                             ,
+    "Parupeneus heptacantha"          ,
+    "Species"                         ,
     "SRQ"                             ,
     "Ratabulus prionotus"             ,
     "Species"                         ,
@@ -697,6 +700,9 @@ taxa_search_aliases <- function() {
     "Species"                         ,
     "UTI"                             ,
     "Deveximentum insidiator"         ,
+    "Species"                         ,
+    "VCC"                             ,
+    "Moolgarda crenilabis"            ,
     "Species"                         ,
     "VMC"                             ,
     "Osteomugil cunnesius"            ,

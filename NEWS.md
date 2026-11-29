@@ -1,3 +1,9 @@
+# peskas.mozambique.data.pipeline 2.16.2
+
+## Cinnabar goatfish and fringelip mullet are weighed again
+
+* **FIXED** Catches of cinnabar goatfish and fringelip mullet, recorded since late November, now get a weight; their names had moved in FishBase and the daily run stopped on them.
+
 # peskas.mozambique.data.pipeline 2.16.1
 
 ## Reviewers' decisions saved during a run are kept
